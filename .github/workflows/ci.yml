@@ -1,0 +1,41 @@
+name: IaC Sözdizimi ve Yapı Doğrulama (CI)
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+
+jobs:
+  validate-iac-and-app:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Depoyu Klonla (Checkout)
+        uses: actions/checkout@v4
+
+      - name: Python Kurulumu ve Sözdizimi Kontrolü
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Streamlit Uygulaması ve Birim Testleri
+        run: |
+          pip install streamlit pillow
+          python -m py_compile app.py
+          python test_app.py
+
+      - name: OpenTofu Kurulumu
+        uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: latest
+
+      - name: Altyapı Şablonlarını Doğrula (tofu fmt & validate)
+        run: |
+          tofu fmt -check -recursive templates/
+          for dir in templates/*/; do
+            echo "Kontrol ediliyor: $dir"
+            cd "$dir"
+            tofu init -backend=false
+            tofu validate
+            cd -
+          done
